@@ -28,6 +28,9 @@ Semua angka dihitung dari aktivitas Strava milik atlet yang login — tidak ada 
 - Header keamanan (HSTS, X-Frame-Options, nosniff). `.env` di-`.gitignore`.
 - Rate limit: sync manual 1×/45 dtk, AI 3×/10 menit, detail Strava dibatasi 20 aktivitas per sync.
 
+## 0. Paling mudah: GitHub sebagai server (tanpa server sendiri)
+Lihat **[SETUP-GITHUB.md](SETUP-GITHUB.md)**: GitHub Actions menyinkronkan Strava setiap 4 jam, GitHub Pages menampilkan dashboard (data terenkripsi password).
+
 ## 1. Buat aplikasi Strava API
 1. Buka https://www.strava.com/settings/api → buat aplikasi.
 2. **Authorization Callback Domain** = domain dashboard Anda (mis. `run.domainanda.com`).

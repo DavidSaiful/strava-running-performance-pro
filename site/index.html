@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strava Running Performance Pro</title>
+<meta name="robots" content="noindex"><meta name="claude:search" content="A dark, sporty running performance dashboard that reads the viewer's own Strava runs live through their Strava connector. It shows total distance, pace, heart rate, weekly and monthly mileage, fitness-fatigue-form, heart rate zones, training load, long run progress, consistency and recovery. An adaptive coach gives a daily session, a 30-day training plan and an optional Claude-written evaluation.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,600;1,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a coach's race-day board — terse, numeric, confident.
+   IDEA: a Strava-orange timing board in the dark: big split numbers, a coach's card for today.
+   PICTURE: the fitness/fatigue/form curve beside today's session, large, in the first screen.
+   COLOUR+TYPE: night asphalt #07090d, Strava orange #fc4c02, lime #c6f432 accent; Barlow Condensed italic numbers, Inter text.
+   LAYOUT: header, finding + today card + main curve, KPI row, then analytics, coach plan, activities. */
+:root{color-scheme:dark;--bg:#07090d;--p:#0f131a;--p2:#161c26;--ln:#222a36;--ink:#e8edf4;--mu:#8b96a8;--or:#fc4c02;--li:#c6f432;--cy:#22d3ee;--ro:#fb7185;--am:#fbbf24}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg) radial-gradient(1100px 520px at 100% -8%,rgba(252,76,2,.13),transparent 60%) fixed;color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.num{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-style:italic;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,14px)}
+.card{background:var(--p);border:1px solid var(--ln);border-radius:16px;padding:16px}
+.lab{font-size:12px;color:var(--mu);font-weight:600}
+h2{font-size:17px;margin:0 0 12px}
+.grid{display:grid;gap:14px}
+.btn{font:600 14px Inter,sans-serif;border-radius:12px;padding:11px 16px;min-height:44px;border:1px solid var(--ln);background:var(--p2);color:var(--ink);cursor:pointer}
+.btn.or{background:var(--or);border-color:var(--or);color:#fff}.btn:disabled{opacity:.5}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.fig{position:relative;height:250px}.fig canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{position:sticky;top:0;z-index:5;background:rgba(7,9,13,.85);backdrop-filter:blur(14px);border-bottom:1px solid var(--ln)}
+.hd{display:flex;align-items:center;gap:12px;padding-block:10px}
+.logo{display:flex;align-items:center;gap:9px;font-size:21px}
+.logo b{color:var(--or)}
+.hd .who{margin-left:auto;text-align:right;font-size:12px;color:var(--mu)}
+.hd .who strong{display:block;color:var(--ink);font-size:14px}
+nav.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:10px}
+nav.tabs a{flex:none;color:var(--mu);text-decoration:none;font-weight:600;font-size:13px;padding:8px 12px;border-radius:10px}
+nav.tabs a:hover{color:var(--ink);background:var(--p2)}
+#status{font-size:13px;color:var(--mu);padding:10px 0}
+#status .bar{height:3px;background:var(--p2);border-radius:3px;margin-top:6px;overflow:hidden}
+#status .bar i{display:block;height:100%;background:var(--or);width:0;transition:width .3s}
+.err{border:1px solid rgba(251,113,133,.4);background:rgba(251,113,133,.08);color:#fecdd3;border-radius:12px;padding:12px;font-size:14px;margin:12px 0}
+.unlock{display:grid;gap:10px;max-width:420px;margin:24px auto;padding:22px}.unlock input[type=password]{font-size:16px}
+.warn{border:1px solid rgba(251,191,36,.3);background:rgba(251,191,36,.06);color:#fde68a;border-radius:12px;padding:10px 12px;font-size:12.5px}
+</style>
+<header><div class="wrap">
+  <div class="hd">
+    <div class="logo"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#fc4c02"/><path d="M8 22 L14 10 L18 18 L21 13 L25 22" fill="none" stroke="#07090d" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg><span class="num">RUNNING <b>PRO</b></span></div>
+    <div class="who"><strong id="who">Strava Running Performance Pro</strong><span id="fresh">Menghubungkan ke Strava…</span></div>
+    <button class="btn or" id="refresh" type="button">Sync</button>
+  </div>
+  <nav class="tabs"><a href="#dashboard">Dashboard</a><a href="#analitik">Analitik</a><a href="#coach">AI Coach</a><a href="#aktivitas">Aktivitas</a><a href="#setelan">Setelan</a></nav>
+</div></header>
+
+<main class="wrap">
+<div id="status">Memuat data lari dari Strava Anda…<div class="bar"><i id="prog"></i></div></div>
+<div id="fatal"></div>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:14px;margin-top:6px}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
+.finding{font-size:clamp(24px,3.4vw,40px);line-height:1.06;margin:4px 0 14px;text-wrap:balance}
+.today .t{font-size:38px;line-height:1}
+.today .km{font-size:34px;color:var(--or)}
+.pill2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.pill2 div{background:var(--p2);border-radius:10px;padding:8px 10px;font-size:13px}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin:14px 0}
+@media(max-width:1000px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{position:relative;overflow:hidden}
+.kpi::before{content:"";position:absolute;inset:0 0 auto;height:2px;background:var(--c,var(--or))}
+.kpi .v{font-size:clamp(28px,3vw,38px);line-height:1.1;margin-top:4px;white-space:nowrap}
+.kpi .v small{font:500 13px Inter,sans-serif;color:var(--mu);font-style:normal;margin-left:3px}
+.kpi .s{font-size:12px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+@media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="dashboard" style="padding-top:8px">
+  <h1 class="finding num" id="finding">Performance Dashboard</h1>
+  <div id="flags"></div>
+  <div class="hero">
+    <div class="card today" id="todayCard"><div class="lab">Rekomendasi hari ini</div><p style="color:var(--mu)">Menunggu data…</p></div>
+    <div class="card"><h2>Fitness · Fatigue · Form</h2><div class="fig" style="height:280px"><canvas id="cFit"></canvas></div><div class="lab" style="margin-top:6px">Biru = fitness (CTL 42 hari) · merah = fatigue (ATL 7 hari) · hijau = form (TSB)</div></div>
+  </div>
+  <div class="kpis" id="kpis"></div>
+  <div class="two">
+    <div class="card"><h2 id="wkT">Weekly mileage</h2><div class="fig"><canvas id="cWk"></canvas></div></div>
+    <div class="card"><h2 id="moT">Monthly mileage</h2><div class="fig"><canvas id="cMo"></canvas></div></div>
+  </div>
+</section>
+
+<style>
+.zone{display:grid;grid-template-columns:110px minmax(0,1fr) 52px;align-items:center;gap:8px;font-size:13px;margin:7px 0}
+.zone .tr{height:14px;background:var(--p2);border-radius:7px;overflow:hidden}.zone .tr i{display:block;height:100%;border-radius:7px}
+.zone .pc{text-align:right;font-variant-numeric:tabular-nums}
+.mets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media(max-width:560px){.mets{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.met{background:var(--p2);border-radius:12px;padding:10px}.met .v{font-size:26px;line-height:1.1}.met .s{font-size:11.5px;color:var(--mu)}
+.gauge{display:flex;flex-direction:column;align-items:center}
+.be{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+</style>
+<section id="analitik" style="padding-top:28px">
+  <h1 class="num" style="font-size:34px;margin:0 0 12px">Training Analytics</h1>
+  <div class="grid">
+    <div class="two" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)">
+      <div class="card"><h2>Pace progression</h2><div class="lab">180 hari · titik = tiap lari, garis = rata-rata 5 lari · atas = lebih cepat</div><div class="fig" style="height:270px"><canvas id="cPace"></canvas></div></div>
+      <div class="card"><h2>Best efforts terbaru</h2><div class="lab" id="beNote">Dari detail aktivitas terbaru</div><div class="be" id="be" style="margin-top:10px"></div></div>
+    </div>
+    <div class="two">
+      <div class="card"><h2>Heart rate zone</h2><div class="lab" id="zNote">Menunggu stream heart rate…</div><div id="zones" style="margin-top:8px"></div><p class="lab" id="zEasy"></p></div>
+      <div class="card"><h2>Weekly training load</h2><div class="lab">Strava Relative Effort per minggu · merah = lonjakan &gt;1,5× rata-rata 4 minggu</div><div class="fig"><canvas id="cLoad"></canvas></div><div class="lab" id="loadSrc"></div></div>
+    </div>
+    <div class="two" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)">
+      <div class="card"><h2>Long run progress</h2><div class="lab">Lari terjauh tiap minggu · 16 minggu</div><div class="fig" style="height:220px"><canvas id="cLong"></canvas></div></div>
+      <div class="card"><h2>Consistency score</h2><div class="lab">12 minggu lengkap terakhir</div><div id="cons" class="gauge"></div></div>
+    </div>
+    <div class="card"><h2>Recovery monitoring</h2>
+      <div class="two"><div class="mets" id="rec"></div><div><div class="fig" style="height:220px"><canvas id="cTsb"></canvas></div><div class="lab">Form (TSB) 90 hari · hijau &gt; −10 netral/segar · kuning −10 s/d −25 kelelahan produktif · merah &lt; −25 overreaching</div></div></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.plan{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+@media(max-width:900px){.plan{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:520px){.plan{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.day{border:1px solid var(--ln);border-radius:12px;padding:9px;font-size:12px}
+.day.now{border-color:var(--or);box-shadow:0 0 0 1px var(--or) inset}
+.day .tg{display:inline-block;margin-top:6px;border-radius:6px;padding:2px 7px;font-weight:700;font-size:11px}
+.t-rest{background:var(--p2);color:var(--mu)}.t-easy,.t-recovery,.t-strides{background:rgba(34,211,238,.12);color:var(--cy)}.t-long{background:rgba(198,244,50,.12);color:var(--li)}.t-tempo{background:rgba(251,191,36,.12);color:var(--am)}.t-intervals{background:rgba(251,113,133,.12);color:var(--ro)}
+.ai h3{font-size:15px;margin:14px 0 4px}.ai p,.ai li{font-size:14px;color:#d3dae5}.ai ul{padding-left:20px;margin:4px 0}
+.zt{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+@media(max-width:700px){.zt{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section id="coach" style="padding-top:28px">
+  <h1 class="num" style="font-size:34px;margin:0 0 12px">AI Running Coach</h1>
+  <div class="grid">
+    <div class="two" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr)">
+      <div class="card"><h2>Kesiapan hari ini</h2><div id="ready" class="gauge"></div><ul id="readyNotes" class="lab" style="padding-left:18px;margin:8px 0 0"></ul></div>
+      <div class="card"><h2>Dasar keputusan coach</h2><ul id="reasons" style="padding-left:18px;margin:0;font-size:13.5px;color:#cfd6e1"></ul></div>
+    </div>
+    <div class="card"><h2>Zona latihan Anda</h2><div class="zt" id="ztab"></div></div>
+    <div class="card"><h2 id="planT">Program 30 hari adaptif</h2><div class="lab">Dihitung ulang dari data Strava setiap kali halaman dibuka atau di-sync</div><div id="plan" style="margin-top:12px"></div>
+      <p class="lab" style="margin-top:12px">Program ini bukan nasihat medis. Hentikan latihan dan hubungi tenaga kesehatan bila muncul nyeri tajam, nyeri dada, atau pusing.</p></div>
+    <div class="card"><h2>Evaluasi AI (Claude)</h2><div class="lab">Claude hanya menerima metrik yang dihitung dari data Strava Anda, tanpa GPS atau token</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0"><button class="btn or" id="aiBtn" type="button" disabled>Analisis AI</button><span class="lab" id="aiNote"></span></div>
+      <div class="ai" id="aiOut"></div></div>
+  </div>
+</section>
+
+<style>
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font-size:12px;color:var(--mu);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--ln);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--ln);white-space:nowrap}
+td.r,th.r{text-align:right}td a{color:var(--or);font-weight:600;text-decoration:none}
+tr.bad td{opacity:.45}
+.set{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end}
+@media(max-width:700px){.set{grid-template-columns:minmax(0,1fr)}}
+label.f{display:grid;gap:4px;font-size:12px;color:var(--mu);font-weight:600}
+input,select{font:16px Inter,sans-serif;background:var(--p2);color:var(--ink);border:1px solid var(--ln);border-radius:10px;padding:10px;min-height:44px;width:100%}
+footer{color:var(--mu);font-size:12px;padding:30px 0 40px}footer b{color:var(--or)}
+</style>
+<section id="aktivitas" style="padding-top:28px">
+  <h1 class="num" style="font-size:34px;margin:0 0 12px">Aktivitas</h1>
+  <div class="card scroll" style="padding:0"><table><thead><tr><th>Tanggal</th><th>Nama</th><th class="r">Jarak</th><th class="r">Waktu</th><th class="r">Pace</th><th class="r">Elev</th><th class="r">HR</th><th class="r">Kadens</th><th class="r">Effort</th><th></th></tr></thead><tbody id="acts"></tbody></table></div>
+  <p class="lab" id="actNote"></p>
+</section>
+
+<section id="setelan" style="padding-top:28px">
+  <h1 class="num" style="font-size:34px;margin:0 0 12px">Setelan</h1>
+  <div class="card">
+    <h2>Fisiologi &amp; zona heart rate</h2>
+    <form id="setF" class="set">
+      <label class="f">Resting HR (bpm)<input id="sRest" inputmode="numeric" placeholder="mis. 60"></label>
+      <label class="f">Max HR (bpm)<input id="sMax" inputmode="numeric" placeholder="kosong = dari data"></label>
+      <label class="f">Metode zona<select id="sMeth"><option value="strava">Zona Strava</option><option value="hrr">HRR / Karvonen</option><option value="max">% Max HR</option></select></label>
+      <div><button class="btn or" type="submit">Simpan &amp; hitung ulang</button> <span class="lab" id="setMsg"></span></div>
+    </form>
+    <p class="lab" id="zNow" style="margin-top:12px"></p>
+    <p class="lab">Setelan disimpan di browser ini saja. Di GitHub Pages, data disinkronkan oleh GitHub Actions dan dienkripsi; Strava Client Secret & token hanya ada di GitHub Secrets.</p>
+  </div>
+</section>
+<footer>Data aktivitas dari Strava · <b>Powered by Strava</b> · Analitik &amp; coach dihitung di browser Anda dari data asli, tanpa data contoh.</footer>
+</main>
+
+<script src="chart.umd.min.js"></script>
+<script src="engine.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const S = "Strava", RUN_TYPES = ["Run", "TrailRun", "VirtualRun"];
+const DAY7 = 7 * 864e5, HR_DETAIL = 40, STREAMS = 14;
+const EFFORT_M = { Fastest400: 400, FastestHalfMile: 804.67, Fastest1k: 1000, Fastest1500: 1500, FastestMile: 1609.34, Fastest2k: 2000, Fastest3k: 3000, Fastest2Mile: 3218.69, Fastest5k: 5000, Fastest5Mile: 8046.72, Fastest10k: 10000, Fastest15k: 15000, Fastest10Mile: 16093.4, Fastest20k: 20000, FastestHalfMarathon: 21097.5, FastestMarathon: 42195 };
+const EFFORT_LABEL = { Fastest400: "400 m", FastestHalfMile: "½ mil", Fastest1k: "1K", FastestMile: "1 mil", Fastest2Mile: "2 mil", Fastest5k: "5K", Fastest10k: "10K", FastestHalfMarathon: "Half marathon" };
+const ZC = ["#64748b", "#22d3ee", "#c6f432", "#fbbf24", "#fb7185"];
+const E = window.RunPro;
+const fmtPace = (s) => E ? E.fmtPace(s) : "–";
+const todayKey = () => new Intl.DateTimeFormat("en-CA").format(new Date());
+
+let mcp = null, acts = [], total = null, zonesStrava = null, perf = {}, hists = {}, charts = {}, last = null, fresh = null;
+const loadSettings = () => { try { return JSON.parse(localStorage.getItem("rp-set") || "{}"); } catch { return {}; } };
+let settings = loadSettings();
+
+function status(msg, pct) { $("status").firstChild.textContent = msg; if (pct != null) $("prog").style.width = Math.min(100, pct) + "%"; }
+function fatal(html) { $("fatal").innerHTML = `<div class="err">${html}</div>`; }
+function errText(e) {
+  const c = e && e.code;
+  if (c === "needs_reauth") return "Koneksi Strava kedaluwarsa. Sambungkan ulang Strava di claude.ai → Settings → Connectors, lalu tekan Sync.";
+  if (c === "server_not_connected" || c === "selection_required") return "Connector Strava belum terpasang untuk akun ini. Tambahkan Strava di claude.ai → Settings → Connectors.";
+  if (c === "not_in_manifest" || c === "approval_required") return "Halaman ini belum diizinkan membaca Strava. Tekan Sync lalu pilih Allow.";
+  if (c === "not_granted" || c === "capability_disabled" || c === "capability_removed" || c === "held_export") return (e.message && c === "held_export") ? esc(e.message) : "Data live hanya tersedia saat halaman dibuka dari claude.ai saat Anda login.";
+  if (c === "server_unavailable" || c === "upstream_error") return "Strava sedang tidak bisa dihubungi. Coba Sync lagi sebentar lagi.";
+  if (c === "tool_error") return "Strava menolak permintaan: " + esc(e.message);
+  return "Gagal memuat data Strava (" + esc(c || "unknown") + ").";
+}
+
+// ---------- data loading ----------
+const pageWatches = [];
+function watchPage(offset) {
+  const input = { sport_types: RUN_TYPES, first: 100, offset, include_tags: true };
+  const un = mcp.watchTool(S, "search_activities", input, (ev) => {
+    if (ev.type === "error") { if (!acts.length) fatal(errText(ev.error)); else status("Sync sebagian gagal — menampilkan data terakhir. " + errText(ev.error)); return; }
+    const p = ev.result.payload || {};
+    if (ev.result.cache) fresh = ev.result.cache.storedAt; else if (offset === 0) fresh = Date.now();
+    total = p.total_count ?? total;
+    const list = (p.activities || []).filter((a) => RUN_TYPES.includes(a.sport_type));
+    acts = acts.filter((a) => a._off !== offset).concat(list.map((a) => ({ ...a, _off: offset })));
+    status(`Memuat aktivitas ${Math.min(acts.length, total || acts.length)}/${total ?? "?"}…`, total ? (acts.length / total) * 60 : 30);
+    if (p.has_next_page && !pageWatches.includes(p.next_offset)) { pageWatches.push(p.next_offset); watchPage(p.next_offset); }
+    else if (!p.has_next_page) { schedule(); enrich(); }
+  }, { cache: { staleTime: 30 * 60e3, gcTime: DAY7 } });
+  return un;
+}
+
+let enriching = false;
+async function enrich() {
+  if (enriching) return; enriching = true;
+  try { await enrichInner(); } finally { enriching = false; }
+}
+async function enrichInner() {
+  const runs = uniqueActs().filter((a) => a.summary.distance >= 1000).sort((a, b) => b.start_local.localeCompare(a.start_local));
+  const need = runs.slice(0, HR_DETAIL).filter((a) => !perf[a.id]);
+  let done = HR_DETAIL - need.length;
+  const opt = { cache: { staleTime: DAY7, gcTime: DAY7 } };
+  const queue = need.slice();
+  async function worker() {
+    while (queue.length) {
+      const a = queue.shift();
+      try { const r = await mcp.callTool(S, "get_activity_performance", { activity_id: String(a.id) }, opt); perf[a.id] = r.payload || {}; }
+      catch (e) { perf[a.id] = { _err: e.code }; if (["needs_reauth", "not_in_manifest", "approval_required", "server_not_connected"].includes(e.code)) { queue.length = 0; status("Detail heart rate tidak bisa dimuat: " + errText(e)); } }
+      done++; status(`Detail heart rate & best efforts ${done}/${HR_DETAIL}…`, 60 + (done / HR_DETAIL) * 25); schedule();
+    }
+  }
+  await Promise.all([worker(), worker(), worker()]);
+  const withHr = runs.slice(0, HR_DETAIL).filter((a) => perf[a.id] && perf[a.id].has_heartrate).slice(0, STREAMS).filter((a) => !hists[a.id]);
+  let sd = 0;
+  for (const a of withHr) {
+    try {
+      const r = await mcp.callTool(S, "get_activity_streams", { activity_id: String(a.id), streams: ["time", "heart_rate"], resolution: 400 }, opt);
+      const p = r.payload || {}; hists[a.id] = histogram(p.time || [], p.heart_rate || []);
+    } catch (e) { hists[a.id] = null; }
+    sd++; status(`Stream heart rate ${sd}/${withHr.length}…`, 85 + (sd / Math.max(1, withHr.length)) * 15); schedule();
+  }
+  status(`Selesai · ${uniqueActs().length} lari dari Strava · detail HR ${Object.values(perf).filter((p) => p.has_heartrate).length} lari terbaru`, 100);
+  setTimeout(() => { $("prog").style.width = "0"; }, 1200);
+}
+
+function histogram(t, hr) {
+  const n = Math.min(t.length, hr.length), dts = [];
+  for (let i = 1; i < n; i++) dts.push(t[i] - t[i - 1]);
+  const med = dts.slice().sort((x, y) => x - y)[Math.floor(dts.length / 2)] || 1;
+  const h = {};
+  for (let i = 1; i < n; i++) { const dt = Math.min(Math.max(t[i] - t[i - 1], 0), med * 3); const b = Math.round(hr[i]); if (b && dt) h[b] = (h[b] || 0) + dt; }
+  return h;
+}
+
+function uniqueActs() { const m = new Map(); for (const a of acts) m.set(a.id, a); return [...m.values()]; }
+
+// ---------- model ----------
+const TAG_WT = { RACE: 1, LONG_RUN: 2, WORKOUT: 3 };
+function quality(a) {
+  const d = a.summary.distance, t = a.summary.moving_time, pace = d ? t / (d / 1000) : 0;
+  if (d < 500) return "kurang dari 500 m";
+  if (pace < 180) return "pace < 3:00/km (dicurigai GPS error)";
+  if (pace > 1200) return "pace > 20:00/km";
+  if (!a.is_trainer && a.summary.max_speed > 9) return "kecepatan maks > 32 km/jam (GPS error)";
+  return null;
+}
+function build() {
+  const all = uniqueActs().sort((a, b) => a.start_local.localeCompare(b.start_local));
+  const bad = all.filter(quality);
+  const good = all.filter((a) => !quality(a));
+  const runs = good.map((a) => {
+    const p = perf[a.id] || {}, tags = a.activity_tags || [];
+    const wt = tags.map((t) => TAG_WT[t]).find(Boolean) ?? null;
+    return { id: Number(a.id), name: a.name || "Run", dateLocal: a.start_local, distanceM: a.summary.distance, movingS: a.summary.moving_time,
+      elevM: a.summary.elevation_gain ?? null, avgHr: p.has_heartrate ? p.average_heartrate ?? null : null, maxHr: p.has_heartrate ? p.max_heartrate ?? null : null,
+      cadence: a.summary.avg_cadence ?? null, workoutType: wt, sufferScore: a.summary.relative_effort ?? null, hist: hists[a.id] || null };
+  });
+  const badIds = new Set(bad.map((a) => String(a.id)));
+  const efforts = [];
+  for (const [id, p] of Object.entries(perf)) {
+    if (badIds.has(String(id)) || !p.best_efforts) continue;
+    const a = all.find((x) => String(x.id) === String(id)); if (!a) continue;
+    for (const e of p.best_efforts) { const m = EFFORT_M[e.type_value || e.name]; if (m && e.unit === "seconds" && e.value / (m / 1000) >= 180) efforts.push({ name: e.type_value || e.name, distanceM: m, timeS: e.value, date: a.start_local, activityId: Number(id) }); }
+  }
+  const flags = [];
+  const maxObs = runs.map((r) => r.maxHr || 0).filter(Boolean).sort((x, y) => y - x);
+  let maxHr = Number(settings.maxHr) || null;
+  if (!maxHr && maxObs.length >= 2) { maxHr = Math.round(maxObs[1]); flags.push(`Max HR memakai nilai tertinggi ke-2 dari ${maxObs.length} lari terbaru (${maxHr} bpm). Isi di Setelan untuk akurasi.`); }
+  if (!maxHr) { maxHr = 190; flags.push("Max HR belum diketahui — sementara 190 bpm."); }
+  let restingHr = Number(settings.restingHr) || null;
+  if (!restingHr) { restingHr = 60; if ((settings.method || "strava") !== "strava") flags.push("Resting HR belum diisi — sementara 60 bpm. Isi di Setelan."); }
+  let method = settings.method || "strava";
+  const sz = zonesStrava ? zonesStrava.map((z) => ({ min: z.min, max: z.max ?? -1 })) : null;
+  if (method === "strava" && !sz) { method = "hrr"; }
+  const physio = { restingHr, maxHr, sex: "M", method, stravaZones: sz };
+  if (bad.length) flags.push(`${bad.length} rekaman dikecualikan dari analitik (${[...new Set(bad.map(quality))].join("; ")}).`);
+  const today = todayKey();
+  const an = E.computeAnalytics(runs, efforts, physio, today);
+  const coach = E.buildPlan(an, efforts, physio, today);
+  return { an, coach, physio, flags, today, bad, all, efforts };
+}
+
+let timer = null;
+function schedule() { clearTimeout(timer); timer = setTimeout(render, 250); }
+
+// ---------- render ----------
+function render() {
+  if (!E || !acts.length) return;
+  let m; try { m = build(); } catch (e) { console.error(e); fatal("Gagal menghitung analitik: " + esc(e.message)); return; }
+  last = m;
+  const { an, coach, physio, flags } = m, t = an.totals;
+  $("fresh").textContent = fresh ? "Data Strava per " + new Date(fresh).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }) : "";
+  $("flags").innerHTML = flags.length ? `<div class="warn">${flags.map((f) => "• " + esc(f)).join("<br>")}</div>` : "";
+  // finding
+  const w = an.weeks, last4 = w.slice(-5, -1), prev4 = w.slice(-9, -5);
+  const avg = (xs) => xs.reduce((s, x) => s + x.km, 0) / xs.length;
+  const a4 = avg(last4), p4 = avg(prev4);
+  const dir = p4 > 0 ? Math.round(((a4 - p4) / p4) * 100) : null;
+  $("finding").textContent = t.runs ? `${a4.toFixed(1)} km per minggu dalam 4 minggu terakhir${dir != null ? (dir >= 0 ? `, naik ${dir}%` : `, turun ${Math.abs(dir)}%`) + " dari 4 minggu sebelumnya" : ""}` : "Belum ada lari di Strava";
+  // today
+  const td = coach.today;
+  $("todayCard").innerHTML = td ? `<div class="lab">Rekomendasi hari ini · kesiapan ${coach.readiness.score}/100</div>
+    <div class="num t" style="margin-top:8px">${esc(td.title)}</div>${td.distanceKm ? `<div style="margin-top:4px"><span class="num km">${td.distanceKm}</span> km</div>` : ""}
+    <p style="color:var(--mu);font-size:14px;margin:8px 0 0">${esc(td.detail)}</p>
+    ${td.type !== "rest" ? `<div class="pill2"><div><div class="lab">Target pace</div>${esc(td.paceTarget)}</div><div><div class="lab">Target heart rate</div>${esc(td.hrTarget)}</div></div>` : ""}
+    <p style="margin:12px 0 0"><a href="#coach" style="color:var(--or);font-weight:600;font-size:13px;text-decoration:none">Program 30 hari →</a></p>` : "";
+  // KPIs
+  const k = (l, v, u, s, c) => `<div class="card kpi" style="--c:${c}"><div class="lab">${l}</div><div class="v num">${v}${u ? `<small>${u}</small>` : ""}</div><div class="s">${s || "&nbsp;"}</div></div>`;
+  const hrN = an.recentRuns.length ? Object.values(perf).filter((p) => p.has_heartrate).length : 0;
+  $("kpis").innerHTML = [
+    k("Total jarak", t.distanceKm.toLocaleString("id-ID"), "km", `${t.elevationM.toLocaleString("id-ID")} m elevasi`, "#fc4c02"),
+    k("Total aktivitas", t.runs, "lari", `${an.consistency.runsPerWeek4} lari/minggu (4 mgg)`, "#22d3ee"),
+    k("Total waktu", E.fmtDuration(t.timeS), "", `sejak ${t.firstDate || "–"}`, "#c6f432"),
+    k("Avg pace", fmtPace(t.avgPaceS), "/km", "semua lari valid", "#fbbf24"),
+    k("Best pace", fmtPace(t.bestPaceS), "/km", t.bestPaceRun ? `${t.bestPaceRun.km} km · ${t.bestPaceRun.date}` : "lari ≥ 3 km", "#fb7185"),
+    k("Avg heart rate", t.avgHr ?? "–", t.avgHr ? "bpm" : "", hrN ? `dari ${hrN} lari terbaru` : "memuat detail…", "#fb7185"),
+  ].join("");
+  const tw = w[w.length - 1], tm = an.months[an.months.length - 1];
+  $("wkT").textContent = `Weekly mileage · minggu ini ${tw.km} km`;
+  $("moT").textContent = `Monthly mileage · bulan ini ${tm.km} km`;
+  drawCharts(an);
+  // best efforts
+  const be = an.bestEfforts.filter((e) => EFFORT_LABEL[e.name]);
+  $("be").innerHTML = be.length ? be.map((e) => `<div class="met"><div class="lab">${esc(EFFORT_LABEL[e.name])}</div><div class="v num">${fmtT(e.timeS)}</div><div class="s">${fmtPace(e.timeS / (e.distanceM / 1000))}/km · ${esc(e.date.slice(0, 10))}</div></div>`).join("") : `<p class="lab">Menunggu detail aktivitas…</p>`;
+  $("beNote").textContent = `Dari ${Object.keys(perf).length} lari terbaru (GPS error dikecualikan)`;
+  // zones
+  const z = an.hrZones.last28.some((x) => x) ? an.hrZones.last28 : an.hrZones.last90.some((x) => x) ? an.hrZones.last90 : an.hrZones.all;
+  const zt = z.reduce((a, b) => a + b, 0), b = E.zoneBounds(physio);
+  const rng = (i) => i === 0 ? `< ${b[0]}` : i === 4 ? `≥ ${b[3]}` : `${b[i - 1]}–${b[i] - 1}`;
+  if (zt) {
+    $("zNote").textContent = `${an.hrZones.runsWithStream} lari dengan stream HR · metode ${physio.method === "strava" ? "zona Strava" : physio.method.toUpperCase()}`;
+    $("zones").innerHTML = E.ZONE_NAMES.map((n, i) => { const pc = (z[i] / zt) * 100; return `<div class="zone"><span>${n}<br><span class="lab">${rng(i)} bpm</span></span><div class="tr"><i style="width:${pc.toFixed(1)}%;background:${ZC[i]}"></i></div><span class="pc">${pc.toFixed(0)}%</span></div>`; }).join("");
+    $("zEasy").innerHTML = `Z1–Z2: <b style="color:var(--ink)">${(((z[0] + z[1]) / zt) * 100).toFixed(0)}%</b> dari waktu lari. Model polarisasi menyarankan ±75–80% di intensitas rendah.`;
+  }
+  const ls = an.recovery.loadSources;
+  $("loadSrc").textContent = `Sumber load: ${ls.relativeEffort} Relative Effort Strava · ${ls.stream} stream HR · ${ls.avg} rata-rata HR · ${ls.estimated} estimasi`;
+  // consistency
+  $("cons").innerHTML = gauge(an.consistency.score, "Konsistensi") + `<div class="mets" style="width:100%;margin-top:8px"><div class="met"><div class="s">Minggu aktif</div><div class="v num">${an.consistency.activeWeeks}/12</div></div><div class="met"><div class="s">Variasi km</div><div class="v num">${an.consistency.cv}</div></div><div class="met"><div class="s">Lari/mgg</div><div class="v num">${an.consistency.runsPerWeek4}</div></div></div>`;
+  const r = an.recovery;
+  const FORM = { fresh: ["Segar", "#c6f432"], neutral: ["Netral", "#22d3ee"], "productive-fatigue": ["Kelelahan produktif", "#fbbf24"], overreaching: ["Overreaching", "#fb7185"] };
+  const ACWR = { low: ["< 0,8 beban turun", "#22d3ee"], optimal: ["0,8–1,3 sweet spot", "#c6f432"], caution: ["1,3–1,5 waspada", "#fbbf24"], high: ["> 1,5 risiko tinggi", "#fb7185"], unknown: ["belum cukup data", "#8b96a8"] };
+  const mt = (l, v, s, c) => `<div class="met"><div class="s">${l}</div><div class="v num" style="color:${c || "inherit"}">${v}</div><div class="s">${s || "&nbsp;"}</div></div>`;
+  $("rec").innerHTML = mt("Fitness (CTL)", r.ctl.toFixed(1)) + mt("Fatigue (ATL)", r.atl.toFixed(1)) + mt("Form (TSB)", r.tsb.toFixed(1), FORM[r.form][0], FORM[r.form][1]) +
+    mt("ACWR", r.acwr != null ? r.acwr.toFixed(2) : "–", ACWR[r.acwrZone][0], ACWR[r.acwrZone][1]) + mt("Monotoni 7 hari", r.monotony != null ? r.monotony.toFixed(2) : "–", r.monotony > 2 ? "tinggi" : "ok") +
+    mt("Sejak sesi berat", r.daysSinceHard != null ? r.daysSinceHard + " hr" : "–", `${r.hardLast7} sesi berat / 7 hari`);
+  // coach
+  const sc = coach.readiness.score;
+  $("ready").innerHTML = gauge(sc, "Readiness");
+  $("readyNotes").innerHTML = (coach.readiness.notes.length ? coach.readiness.notes : ["Indikator beban & pemulihan dalam batas normal."]).map((n) => `<li>${esc(n)}</li>`).join("");
+  $("reasons").innerHTML = coach.reasons.map((n) => `<li style="margin:4px 0">${esc(n)}</li>`).join("");
+  const zr = [["Recovery", coach.paces.recovery, coach.hr.recovery], ["Easy / Z2", coach.paces.easy, coach.hr.easy], ["Long run", coach.paces.long, coach.hr.easy], ["Tempo", coach.paces.tempo, coach.hr.threshold], ["Interval", coach.paces.intervals, coach.hr.vo2]];
+  $("ztab").innerHTML = zr.map(([n, p, h]) => `<div class="met"><div class="s">${n}</div><div style="font-weight:600">${esc(p)}</div><div class="s">${esc(h)}</div></div>`).join("");
+  $("planT").textContent = `Program 30 hari adaptif · target minggu 1 ≈ ${coach.weeklyTargetKm} km`;
+  const weeks = [1, 2, 3, 4, 5].map((n) => coach.plan.filter((p) => p.week === n)).filter((x) => x.length);
+  $("plan").innerHTML = weeks.map((days, i) => `<div style="margin-bottom:16px"><div style="display:flex;justify-content:space-between;margin-bottom:8px"><b>Minggu ${i + 1}${i === 3 ? " · deload" : ""}</b><span class="lab">${days.reduce((s, d) => s + d.distanceKm, 0).toFixed(1)} km</span></div>
+    <div class="plan">${days.map((d) => `<div class="day ${d.date === m.today ? "now" : ""}"><div style="display:flex;justify-content:space-between;color:var(--mu)"><span>${d.dow} ${d.date.slice(8)}/${d.date.slice(5, 7)}</span>${d.distanceKm ? `<b style="color:var(--ink)">${d.distanceKm} km</b>` : ""}</div><span class="tg t-${d.type}">${esc(d.title)}</span>${d.type !== "rest" ? `<div class="lab" style="margin-top:4px">${esc(d.paceTarget)}</div>` : ""}</div>`).join("")}</div></div>`).join("");
+  // activities
+  const perfHr = (id) => perf[id] && perf[id].has_heartrate ? `${Math.round(perf[id].average_heartrate)}/${Math.round(perf[id].max_heartrate)}` : "–";
+  $("acts").innerHTML = m.all.slice().reverse().slice(0, 60).map((a) => { const s = a.summary, q = quality(a); return `<tr class="${q ? "bad" : ""}" title="${q ? esc(q) : ""}"><td>${esc(a.start_local.slice(0, 10))}</td><td style="max-width:220px;overflow:hidden;text-overflow:ellipsis">${esc(a.name)}</td><td class="r">${(s.distance / 1000).toFixed(2)} km</td><td class="r">${E.fmtDuration(s.moving_time)}</td><td class="r">${fmtPace(s.distance ? s.moving_time / (s.distance / 1000) : null)}</td><td class="r">${s.elevation_gain != null ? Math.round(s.elevation_gain) + " m" : "–"}</td><td class="r">${perfHr(a.id)}</td><td class="r">${s.avg_cadence ? Math.round(s.avg_cadence) + " spm" : "–"}</td><td class="r">${s.relative_effort ?? "–"}</td><td><a href="https://www.strava.com/activities/${encodeURIComponent(a.id)}" target="_blank" rel="noopener">View on Strava</a></td></tr>`; }).join("");
+  $("actNote").textContent = `60 lari terbaru dari ${m.all.length}. Baris redup dikecualikan dari analitik. HR = rata-rata/maks.`;
+  $("zNow").textContent = `Aktif: metode ${physio.method === "strava" ? "zona Strava" : physio.method.toUpperCase()} · resting ${physio.restingHr} · max ${physio.maxHr} bpm · zona: ` + E.ZONE_NAMES.map((n, i) => `${n.split(" ")[0]} ${rng(i)}`).join(" · ");
+  $("aiBtn").disabled = !sample;
+}
+
+function fmtT(s) { const h = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), x = Math.round(s % 60); return h ? `${h}:${String(mm).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${mm}:${String(x).padStart(2, "0")}`; }
+function gauge(v, label) {
+  const c = v >= 70 ? "#c6f432" : v >= 45 ? "#fbbf24" : "#fb7185", L = Math.PI * 52;
+  return `<svg viewBox="0 0 130 78" width="170" role="img" aria-label="${label} ${Math.round(v)}"><path d="M13 66 A52 52 0 0 1 117 66" fill="none" stroke="#1b2230" stroke-width="11" stroke-linecap="round"/><path d="M13 66 A52 52 0 0 1 117 66" fill="none" stroke="${c}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${(Math.max(0, Math.min(100, v)) / 100) * L} ${L}"/><text x="65" y="62" text-anchor="middle" fill="#e8edf4" font-size="30" font-weight="800" font-style="italic" font-family="Barlow Condensed,sans-serif">${Math.round(v)}</text></svg><div class="lab">${label}</div>`;
+}
+
+// ---------- charts ----------
+const dshort = (d) => { const [, mo, dd] = d.split("-"); return `${+dd}/${+mo}`; };
+const MON = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+function chart(id, cfg) {
+  if (!window.Chart) return;
+  if (charts[id]) { charts[id].data = cfg.data; charts[id].options = cfg.options; charts[id].update("none"); return; }
+  charts[id] = new Chart($(id), cfg);
+}
+function baseOpts(extra = {}) {
+  return Object.assign({ responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: "index", intersect: false },
+    plugins: { legend: { display: false }, tooltip: { backgroundColor: "#161c26", borderColor: "#222a36", borderWidth: 1, titleColor: "#e8edf4", bodyColor: "#cfd6e1" } },
+    scales: { x: { grid: { display: false }, ticks: { color: "#8b96a8", maxRotation: 0, autoSkip: true, maxTicksLimit: 8 } }, y: { grid: { color: "#1b2230" }, ticks: { color: "#8b96a8" } } } }, extra);
+}
+function drawCharts(an) {
+  if (window.Chart) { Chart.defaults.font.family = "Inter, sans-serif"; Chart.defaults.font.size = 11; }
+  const s = an.series.slice(-150);
+  chart("cFit", { data: { labels: s.map((x) => dshort(x.date)), datasets: [
+    { type: "bar", label: "Load harian", data: s.map((x) => x.load), backgroundColor: "rgba(255,255,255,.14)", barThickness: 2, order: 4 },
+    { type: "line", label: "Form (TSB)", data: s.map((x) => x.tsb), borderColor: "#c6f432", backgroundColor: "rgba(198,244,50,.08)", fill: "origin", borderWidth: 1.5, pointRadius: 0, order: 3 },
+    { type: "line", label: "Fitness (CTL)", data: s.map((x) => x.ctl), borderColor: "#22d3ee", borderWidth: 2.5, pointRadius: 0, order: 1 },
+    { type: "line", label: "Fatigue (ATL)", data: s.map((x) => x.atl), borderColor: "#fb7185", borderWidth: 1.5, pointRadius: 0, order: 2 }] }, options: baseOpts() });
+  const wk = an.weeks.slice(-16);
+  chart("cWk", { type: "bar", data: { labels: wk.map((x) => dshort(x.week)), datasets: [{ label: "km", data: wk.map((x) => x.km), backgroundColor: wk.map((_, i) => i === wk.length - 1 ? "#fc4c02" : "rgba(252,76,2,.5)"), borderRadius: 6 }] },
+    options: baseOpts({ plugins: { legend: { display: false }, tooltip: { callbacks: { title: (c) => "Minggu mulai " + wk[c[0].dataIndex].week, label: (c) => `${c.raw} km · ${wk[c.dataIndex].runs} lari` } } } }) });
+  const mo = an.months;
+  chart("cMo", { type: "line", data: { labels: mo.map((x) => MON[+x.month.slice(5) - 1]), datasets: [{ label: "km", data: mo.map((x) => x.km), borderColor: "#c6f432", backgroundColor: "rgba(198,244,50,.15)", fill: true, tension: .3, pointRadius: 3, pointBackgroundColor: "#c6f432" }] },
+    options: baseOpts({ plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => `${c.raw} km · ${mo[c.dataIndex].runs} lari` } } } }) });
+  const pp = an.paceProgression;
+  chart("cPace", { data: { labels: pp.map((x) => dshort(x.date)), datasets: [
+    { type: "scatter", label: "Pace", data: pp.map((x, i) => ({ x: i, y: x.paceS })), backgroundColor: "rgba(252,76,2,.55)", pointRadius: 3.5 },
+    { type: "line", label: "Rata-rata 5 lari", data: pp.map((x, i) => ({ x: i, y: x.rollingPaceS })), borderColor: "#fc4c02", borderWidth: 2.5, pointRadius: 0 }] },
+    options: baseOpts({ scales: { x: { type: "linear", grid: { display: false }, ticks: { color: "#8b96a8", maxTicksLimit: 7, callback: (v) => pp[v] ? dshort(pp[v].date) : "" } }, y: { reverse: true, grid: { color: "#1b2230" }, ticks: { color: "#8b96a8", callback: (v) => fmtPace(v) } } },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { title: (c) => { const p = pp[c[0].raw.x]; return p ? `${p.date} · ${p.km} km` : ""; }, label: (c) => `${c.dataset.label}: ${fmtPace(c.raw.y)}/km` } } } }) });
+  chart("cLoad", { type: "bar", data: { labels: wk.map((x) => dshort(x.week)), datasets: [{ label: "Load", data: wk.map((x) => x.load), borderRadius: 6,
+    backgroundColor: wk.map((x, i) => { const prev = an.weeks.slice(-16 - 4 + i, -16 + i).map((y) => y.load); const av = prev.length ? prev.reduce((a, b) => a + b, 0) / prev.length : x.load; const q = av ? x.load / av : 1; return q > 1.5 ? "#fb7185" : q > 1.3 ? "#fbbf24" : "#22d3ee"; }) }] }, options: baseOpts() });
+  const lr = an.longRuns;
+  chart("cLong", { type: "line", data: { labels: lr.map((x) => dshort(x.week)), datasets: [{ label: "km", data: lr.map((x) => x.longestKm), borderColor: "#c6f432", pointBackgroundColor: "#c6f432", pointRadius: 3, borderWidth: 2.5 }] }, options: baseOpts() });
+  const ts = an.series.slice(-90);
+  chart("cTsb", { type: "line", data: { labels: ts.map((x) => dshort(x.date)), datasets: [{ label: "TSB", data: ts.map((x) => x.tsb), borderWidth: 2, pointRadius: 0, fill: "origin",
+    segment: { borderColor: (c) => { const v = c.p1.parsed.y; return v < -25 ? "#fb7185" : v < -10 ? "#fbbf24" : "#c6f432"; } }, borderColor: "#c6f432", backgroundColor: "rgba(198,244,50,.08)" }] }, options: baseOpts() });
+}
+
+// ---------- AI coach ----------
+let sample = null, aiCtl = null;
+function md(text) {
+  const out = []; let list = [];
+  const inl = (s) => esc(s).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  const flush = () => { if (list.length) { out.push("<ul>" + list.map((l) => `<li>${inl(l)}</li>`).join("") + "</ul>"); list = []; } };
+  for (const l of text.split("\n")) {
+    if (/^\s*[-*] /.test(l)) { list.push(l.replace(/^\s*[-*] /, "")); continue; }
+    flush();
+    if (/^#{1,4} /.test(l)) out.push(`<h3>${inl(l.replace(/^#+ /, ""))}</h3>`); else if (l.trim()) out.push(`<p>${inl(l)}</p>`);
+  }
+  flush(); return out.join("");
+}
+$("aiBtn").addEventListener("click", async () => {
+  if (!sample || !last) return;
+  const { an, coach, physio, flags, today } = last;
+  const digest = { today, totals: { ...an.totals, avgPace: fmtPace(an.totals.avgPaceS), bestPace: fmtPace(an.totals.bestPaceS) },
+    last10Weeks: an.weeks.slice(-10).map((w) => ({ week: w.week, km: w.km, runs: w.runs, load: w.load, longestKm: w.longestKm, hard: w.hard })),
+    recovery: an.recovery, consistency: an.consistency, hrZonesSeconds: an.hrZones.last90, bestEffortsRecent: an.bestEfforts.map((e) => ({ name: e.name, time: fmtT(e.timeS), date: e.date.slice(0, 10) })),
+    recentRuns: an.recentRuns.slice(0, 10).map((r) => ({ date: r.date.slice(0, 10), km: r.km, pace: fmtPace(r.paceS), avgHr: r.avgHr, effort: r.load, hard: r.hard })),
+    physio: { restingHr: physio.restingHr, maxHr: physio.maxHr, method: physio.method }, dataFlags: flags, readiness: coach.readiness,
+    rulePlanNext7: coach.plan.slice(0, 7).map((p) => ({ date: p.date, type: p.type, km: p.distanceKm })), reasons: coach.reasons };
+  const prompt = `Anda adalah pelatih lari dan sports scientist. Tulis evaluasi dalam Bahasa Indonesia yang ringkas dan praktis untuk pelari ini.
+Aturan: gunakan HANYA angka dari JSON di bawah. Jangan mengarang metrik. Jika data kurang (lihat dataFlags), katakan terus terang.
+Hormati rencana berbasis aturan (rulePlanNext7) dan skor readiness: jelaskan alasannya, sarankan penyesuaian bila perlu, tekankan pencegahan cedera dan progresi bertahap.
+Format markdown dengan heading: ## Ringkasan, ## Beban & Pemulihan, ## Kekuatan, ## Area Perbaikan, ## Fokus 7 Hari. Maksimal 350 kata.
+
+DATA:
+${JSON.stringify(digest)}`;
+  if (aiCtl) aiCtl.abort(); aiCtl = new AbortController();
+  $("aiBtn").disabled = true; $("aiNote").textContent = "Claude sedang menganalisis…"; $("aiOut").innerHTML = "";
+  try {
+    const r = await sample(prompt, { signal: aiCtl.signal, modelTier: "default", onText: ({ text }) => { $("aiOut").innerHTML = md(text); } });
+    $("aiOut").innerHTML = md(r.text); $("aiNote").textContent = "Dibuat " + new Date().toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
+  } catch (e) {
+    $("aiNote").textContent = e.code === "not_granted" ? "Fitur AI tidak tersedia di tampilan ini." : e.code === "rate_limited" ? "Terlalu sering — coba lagi beberapa menit lagi." : "Analisis AI gagal: " + (e.message || e.code);
+  } finally { $("aiBtn").disabled = !sample; }
+});
+
+// ---------- settings ----------
+$("sRest").value = settings.restingHr || ""; $("sMax").value = settings.maxHr || ""; $("sMeth").value = settings.method || "strava";
+$("setF").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const rest = $("sRest").value.trim(), max = $("sMax").value.trim();
+  if (rest && !(+rest >= 30 && +rest <= 110)) { $("setMsg").textContent = "Resting HR 30–110"; return; }
+  if (max && !(+max >= 120 && +max <= 230)) { $("setMsg").textContent = "Max HR 120–230"; return; }
+  settings = { restingHr: rest, maxHr: max, method: $("sMeth").value };
+  try { localStorage.setItem("rp-set", JSON.stringify(settings)); } catch {}
+  $("setMsg").textContent = "Tersimpan ✓"; render();
+});
+
+// ---------- boot ----------
+$("refresh").addEventListener("click", async () => {
+  if (!mcp) { fatal("Data live hanya tersedia saat halaman dibuka dari claude.ai saat Anda login."); return; }
+  $("refresh").disabled = true; status("Sinkronisasi dengan Strava…", 5);
+  try { await mcp.invalidate(S, "search_activities"); } catch {}
+  try { await mcp.invalidate(S, "get_athlete_zones"); } catch {}
+  setTimeout(() => { $("refresh").disabled = false; }, 4000);
+});
+
+// ---------- GitHub Pages mode: encrypted bundle produced by GitHub Actions ----------
+const repoUrl = () => { const owner = location.hostname.split(".")[0], repo = location.pathname.split("/").filter(Boolean)[0] || ""; return location.hostname.endsWith("github.io") ? `https://github.com/${owner}/${repo}` : null; };
+async function decryptBundle(pw) {
+  const res = await fetch("data.enc", { cache: "no-store" });
+  if (res.status === 404) throw Object.assign(new Error("Data belum ada. Jalankan workflow 'Strava sync' di tab Actions dulu."), { code: "nodata" });
+  if (!res.ok) throw new Error("Gagal mengambil data (" + res.status + ")");
+  const e = await res.json(), u8 = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: u8(e.salt), iterations: e.iter }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  let plain;
+  try { plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: u8(e.iv) }, key, u8(e.ct)); }
+  catch { throw Object.assign(new Error("Password salah."), { code: "badpw" }); }
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+function pagesMode() {
+  const gh = repoUrl();
+  const btn = $("refresh"); const a = document.createElement("a");
+  a.className = "btn or"; a.textContent = "Sync"; a.style.textDecoration = "none"; a.style.display = "inline-flex"; a.style.alignItems = "center";
+  a.href = gh ? gh + "/actions/workflows/strava-sync.yml" : "#"; a.target = "_blank"; a.rel = "noopener"; a.title = "Jalankan workflow sync di GitHub Actions";
+  btn.replaceWith(a);
+  $("aiNote").textContent = "Narasi AI tersedia di versi claude.ai. Rekomendasi coach di atas tetap dihitung dari data Anda.";
+  status("Terkunci · data latihan dienkripsi");
+  $("fatal").innerHTML = `<form class="card unlock" id="unl"><h2 style="margin:0">Buka dashboard</h2><div class="lab">Masukkan DASHBOARD_PASSWORD yang Anda simpan di GitHub Secrets.</div>
+    <input type="password" id="pw" autocomplete="current-password" placeholder="Password" required><label class="lab" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rem" style="width:auto;min-height:0"> Ingat di perangkat ini</label>
+    <button class="btn or" type="submit">Buka</button><div class="lab" id="unlMsg"></div></form>`;
+  const go = async (pw, remember) => {
+    $("unlMsg").textContent = "Mendekripsi…";
+    try {
+      const b = await decryptBundle(pw);
+      try { if (remember) localStorage.setItem("rp-pw", pw); } catch {}
+      $("fatal").innerHTML = "";
+      $("who").textContent = [b.profile?.first_name, b.profile?.last_name].filter(Boolean).join(" ") || "Runner";
+      zonesStrava = b.zones || null; perf = b.perf || {}; hists = b.hists || {}; fresh = b.generatedAt;
+      acts = (b.acts || []).map((x) => ({ ...x, _off: 0 }));
+      render();
+      status(`Data dari GitHub Actions · ${acts.length} lari${b.pending ? ` · ${b.pending} aktivitas menunggu detail (dilengkapi otomatis di sync berikutnya)` : ""}`, 0);
+    } catch (e) {
+      try { localStorage.removeItem("rp-pw"); } catch {}
+      $("unlMsg").textContent = e.message;
+    }
+  };
+  $("unl").addEventListener("submit", (ev) => { ev.preventDefault(); go($("pw").value, $("rem").checked); });
+  let saved = null; try { saved = localStorage.getItem("rp-pw"); } catch {}
+  if (saved) go(saved, true);
+}
+
+if (!E) fatal("Engine analitik gagal dimuat. Muat ulang halaman.");
+(async () => {
+  const use = (n) => (window.claude && typeof window.claude.use === "function") ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
+  const [m, s] = await Promise.all([use("mcp"), use("sample")]);
+  sample = s; $("aiBtn").disabled = !sample || !last; if (!sample) $("aiNote").textContent = "Fitur AI tidak tersedia di tampilan ini.";
+  mcp = m;
+  if (!mcp) { pagesMode(); return; }
+  mcp.watchTool(S, "get_athlete_profile", null, (ev) => { if (ev.type === "data") { const p = ev.result.payload || {}; $("who").textContent = [p.first_name, p.last_name].filter(Boolean).join(" ") || "Runner"; } }, { cache: { staleTime: DAY7, gcTime: DAY7 } });
+  mcp.watchTool(S, "get_athlete_zones", null, (ev) => { if (ev.type === "data") { zonesStrava = (ev.result.payload || {}).heart_rate_zones || null; schedule(); } }, { cache: { staleTime: 864e5, gcTime: DAY7 } });
+  pageWatches.push(0); watchPage(0);
+})();
+}
+</script>
+</body>
+</html>

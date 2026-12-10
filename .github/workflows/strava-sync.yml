@@ -1,0 +1,65 @@
+name: Strava sync & deploy dashboard
+
+on:
+  schedule:
+    - cron: "17 */4 * * *"   # setiap 4 jam (UTC)
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths: ["site/index.html", "site/engine.js", ".github/workflows/strava-sync.yml", "scripts/gh-sync.mjs"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: strava-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Check setup
+        id: check
+        env:
+          HAS_ID: ${{ secrets.STRAVA_CLIENT_ID != '' && secrets.STRAVA_CLIENT_SECRET != '' && secrets.DASHBOARD_PASSWORD != '' }}
+          HAS_CODE: ${{ secrets.STRAVA_AUTH_CODE != '' }}
+        run: |
+          if [ "$HAS_ID" = "true" ] && { [ -f data/token.enc ] || [ "$HAS_CODE" = "true" ]; }; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Setup belum lengkap — ikuti SETUP-GITHUB.md (secrets Strava & DASHBOARD_PASSWORD). Sync dilewati."
+          fi
+      - name: Sync Strava (server-side, secrets never leave Actions)
+        if: steps.check.outputs.ready == 'true'
+        env:
+          STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
+          STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
+          STRAVA_AUTH_CODE: ${{ secrets.STRAVA_AUTH_CODE }}
+          DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+        run: node scripts/gh-sync.mjs
+      - name: Commit encrypted data
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          git config user.name "runpro-bot"
+          git config user.email "runpro-bot@users.noreply.github.com"
+          git add site/data.enc data/token.enc
+          git diff --cached --quiet || git commit -m "chore: sync Strava data (encrypted)"
+          git push
+      - uses: actions/configure-pages@v5
+        if: steps.check.outputs.ready == 'true'
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.check.outputs.ready == 'true'
+        with: { path: site }
+      - id: deploy
+        if: steps.check.outputs.ready == 'true'
+        uses: actions/deploy-pages@v4
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
