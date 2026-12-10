@@ -1,7 +1,7 @@
 // GitHub Actions "server": syncs Strava → encrypted data bundle for the GitHub Pages dashboard.
 // Secrets (GitHub → Settings → Secrets and variables → Actions):
 //   STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET, DASHBOARD_PASSWORD
-//   STRAVA_AUTH_CODE   (only for the first run; delete afterwards)
+//   First run: workflow input "strava_code" (one-time OAuth code from site/setup.html)
 // Outputs (committed): site/data.enc (AES-256-GCM, key = PBKDF2(DASHBOARD_PASSWORD)),
 //                      data/token.enc (Strava refresh token, AES-256-GCM, key = SHA-256 of client secret)
 import { readFile, writeFile, mkdir } from "node:fs/promises";
@@ -10,7 +10,8 @@ import { webcrypto as wc, createHash } from "node:crypto";
 
 const env = (k, req = true) => { const v = process.env[k]; if (req && !v) { console.error(`::error::Secret ${k} belum diisi`); process.exit(1); } return v || ""; };
 const CLIENT_ID = env("STRAVA_CLIENT_ID"), CLIENT_SECRET = env("STRAVA_CLIENT_SECRET"), PASSWORD = env("DASHBOARD_PASSWORD");
-const AUTH_CODE = env("STRAVA_AUTH_CODE", false);
+const AUTH_CODE = env("STRAVA_AUTH_CODE", false).trim();
+if (AUTH_CODE) console.log(`::add-mask::${AUTH_CODE}`);
 const RUN_TYPES = new Set(["Run", "TrailRun", "VirtualRun"]);
 const DETAIL_BUDGET = 70, STREAMS = 14;
 const b64 = (u8) => Buffer.from(u8).toString("base64"), unb64 = (s) => new Uint8Array(Buffer.from(s, "base64"));
@@ -43,14 +44,14 @@ async function tokenRequest(body) {
 async function getAccess() {
   const key = await tokenKey();
   let t;
-  if (existsSync("data/token.enc")) {
-    const refresh = await open(key, JSON.parse(await readFile("data/token.enc", "utf8")));
-    t = await tokenRequest({ grant_type: "refresh_token", refresh_token: refresh });
-  } else if (AUTH_CODE) {
+  if (AUTH_CODE) {
     t = await tokenRequest({ grant_type: "authorization_code", code: AUTH_CODE });
     if (!String(t.scope ?? "activity:read_all").includes("activity:read")) console.warn("::warning::Scope activity:read_all tidak diberikan");
-    console.log("✔ Kode otorisasi ditukar. Hapus secret STRAVA_AUTH_CODE sekarang.");
-  } else { console.error("::error::Belum terhubung ke Strava: isi secret STRAVA_AUTH_CODE (lihat SETUP-GITHUB.md)"); process.exit(1); }
+    console.log("✔ Strava terhubung. Kode sekali pakai sudah ditukar (tidak perlu disimpan).");
+  } else if (existsSync("data/token.enc")) {
+    const refresh = await open(key, JSON.parse(await readFile("data/token.enc", "utf8")));
+    t = await tokenRequest({ grant_type: "refresh_token", refresh_token: refresh });
+  } else { console.error("::error::Belum terhubung ke Strava: jalankan langkah 3–4 di halaman setup.html"); process.exit(1); }
   await mkdir("data", { recursive: true });
   await writeFile("data/token.enc", JSON.stringify(await seal(key, t.refresh_token)));
   return t.access_token;

@@ -3,7 +3,12 @@ name: Strava sync & deploy dashboard
 on:
   schedule:
     - cron: "17 */4 * * *"   # setiap 4 jam (UTC)
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      strava_code:
+        description: "Kode Strava (hanya untuk sync pertama, dari halaman Setup langkah 3). Kosongkan untuk sync biasa."
+        required: false
+        default: ""
   push:
     branches: [main]
     paths: ["site/index.html", "site/engine.js", ".github/workflows/strava-sync.yml", "scripts/gh-sync.mjs"]
@@ -28,20 +33,20 @@ jobs:
         id: check
         env:
           HAS_ID: ${{ secrets.STRAVA_CLIENT_ID != '' && secrets.STRAVA_CLIENT_SECRET != '' && secrets.DASHBOARD_PASSWORD != '' }}
-          HAS_CODE: ${{ secrets.STRAVA_AUTH_CODE != '' }}
+          HAS_CODE: ${{ inputs.strava_code != '' }}
         run: |
           if [ "$HAS_ID" = "true" ] && { [ -f data/token.enc ] || [ "$HAS_CODE" = "true" ]; }; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Setup belum lengkap — ikuti SETUP-GITHUB.md (secrets Strava & DASHBOARD_PASSWORD). Sync dilewati."
+            echo "::notice::Setup belum lengkap — buka halaman Setup: https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/setup.html . Sync dilewati, halaman tetap dipublikasikan."
           fi
       - name: Sync Strava (server-side, secrets never leave Actions)
         if: steps.check.outputs.ready == 'true'
         env:
           STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
           STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
-          STRAVA_AUTH_CODE: ${{ secrets.STRAVA_AUTH_CODE }}
+          STRAVA_AUTH_CODE: ${{ inputs.strava_code }}
           DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
         run: node scripts/gh-sync.mjs
       - name: Commit encrypted data
@@ -52,13 +57,17 @@ jobs:
           git add site/data.enc data/token.enc
           git diff --cached --quiet || git commit -m "chore: sync Strava data (encrypted)"
           git push
-      - uses: actions/configure-pages@v5
-        if: steps.check.outputs.ready == 'true'
+      - id: pages
+        uses: actions/configure-pages@v5
+        continue-on-error: true
+      - name: Pages belum aktif
+        if: steps.pages.outcome != 'success'
+        run: echo "::warning::GitHub Pages belum aktif. Buka Settings → Pages → Source → pilih 'GitHub Actions', lalu jalankan workflow ini lagi."
       - uses: actions/upload-pages-artifact@v3
-        if: steps.check.outputs.ready == 'true'
+        if: steps.pages.outcome == 'success'
         with: { path: site }
       - id: deploy
-        if: steps.check.outputs.ready == 'true'
+        if: steps.pages.outcome == 'success'
         uses: actions/deploy-pages@v4
     environment:
       name: github-pages

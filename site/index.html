@@ -522,7 +522,7 @@ $("refresh").addEventListener("click", async () => {
 const repoUrl = () => { const owner = location.hostname.split(".")[0], repo = location.pathname.split("/").filter(Boolean)[0] || ""; return location.hostname.endsWith("github.io") ? `https://github.com/${owner}/${repo}` : null; };
 async function decryptBundle(pw) {
   const res = await fetch("data.enc", { cache: "no-store" });
-  if (res.status === 404) throw Object.assign(new Error("Data belum ada. Jalankan workflow 'Strava sync' di tab Actions dulu."), { code: "nodata" });
+  if (res.status === 404) throw Object.assign(new Error("Data belum ada. Selesaikan halaman Setup dulu."), { code: "nodata" });
   if (!res.ok) throw new Error("Gagal mengambil data (" + res.status + ")");
   const e = await res.json(), u8 = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
   const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"]);
@@ -542,7 +542,7 @@ function pagesMode() {
   status("Terkunci · data latihan dienkripsi");
   $("fatal").innerHTML = `<form class="card unlock" id="unl"><h2 style="margin:0">Buka dashboard</h2><div class="lab">Masukkan DASHBOARD_PASSWORD yang Anda simpan di GitHub Secrets.</div>
     <input type="password" id="pw" autocomplete="current-password" placeholder="Password" required><label class="lab" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rem" style="width:auto;min-height:0"> Ingat di perangkat ini</label>
-    <button class="btn or" type="submit">Buka</button><div class="lab" id="unlMsg"></div></form>`;
+    <button class="btn or" type="submit">Buka</button><div class="lab" id="unlMsg"></div><a href="setup.html" style="color:var(--or);font-size:13px;font-weight:600;text-decoration:none">Belum setup? Buka panduan 5 menit →</a></form>`;
   const go = async (pw, remember) => {
     $("unlMsg").textContent = "Mendekripsi…";
     try {

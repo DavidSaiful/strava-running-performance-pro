@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Setup · Running Pro</title>
+<style>
+:root{color-scheme:dark;--bg:#07090d;--p:#0f131a;--p2:#161c26;--ln:#222a36;--ink:#e8edf4;--mu:#8b96a8;--or:#fc4c02;--li:#c6f432;--ro:#fb7185}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg) radial-gradient(900px 480px at 100% -10%,rgba(252,76,2,.14),transparent 60%) fixed;color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:22px 16px 60px}
+h1{font:italic 800 clamp(30px,6vw,44px)/1.05 "Barlow Condensed","Arial Narrow",sans-serif;margin:8px 0 6px}
+h1 b{color:var(--or)}
+.sub{color:var(--mu);margin:0 0 22px}
+.step{background:var(--p);border:1px solid var(--ln);border-radius:16px;padding:16px;margin:12px 0;position:relative}
+.step.done{border-color:rgba(198,244,50,.45)}
+.n{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--or);color:#fff;font-weight:800;margin-right:8px}
+.step.done .n{background:var(--li);color:#07090d}
+.step h2{display:flex;align-items:center;font-size:18px;margin:0 0 10px}
+.step p{margin:6px 0;color:#cfd6e1;font-size:15px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;background:var(--p2);border-radius:10px;padding:8px 8px 8px 12px;margin:6px 0}
+.row .k{font-size:12px;color:var(--mu)}.row .v{font-weight:600;overflow-wrap:anywhere}
+.btn{font:600 15px Inter,sans-serif;border-radius:12px;padding:11px 16px;min-height:44px;border:1px solid var(--ln);background:var(--p2);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.or{background:var(--or);border-color:var(--or);color:#fff}.btn.sm{min-height:36px;padding:6px 12px;font-size:13px}
+.btn:focus-visible,input:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+input{font:16px Inter,sans-serif;background:var(--p2);color:var(--ink);border:1px solid var(--ln);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+.ok{background:rgba(198,244,50,.08);border:1px solid rgba(198,244,50,.35);border-radius:12px;padding:12px;margin:8px 0}
+.bad{background:rgba(251,113,133,.08);border:1px solid rgba(251,113,133,.4);border-radius:12px;padding:12px;margin:8px 0;color:#fecdd3}
+.mu{color:var(--mu);font-size:13px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="mu">Strava Running Performance Pro</div>
+  <h1>Setup <b>5 menit</b></h1>
+  <p class="sub">Ikuti dari atas ke bawah. Semua yang perlu disalin cukup ditekan <b>Copy</b>.</p>
+
+  <section class="step" id="s1">
+    <h2><span class="n">1</span>Buat aplikasi Strava</h2>
+    <p>Buka halaman Strava API, lalu isi formulirnya dengan nilai di bawah. Field lain boleh dibiarkan.</p>
+    <div id="appFields"></div>
+    <div class="acts"><a class="btn or" href="https://www.strava.com/settings/api" target="_blank" rel="noopener">Buka Strava API ↗</a></div>
+    <p class="mu">Setelah disimpan, Strava menampilkan <b>Client ID</b> dan <b>Client Secret</b>. Biarkan tab itu terbuka.</p>
+  </section>
+
+  <section class="step" id="s2">
+    <h2><span class="n">2</span>Simpan 3 secret di GitHub</h2>
+    <p>Tekan tombol di bawah, lalu untuk setiap baris: tempel <b>nama</b> ke kolom <i>Name</i> dan isinya ke kolom <i>Secret</i>, kemudian klik <i>Add secret</i>. Ulangi untuk ketiganya.</p>
+    <div class="row"><div><div class="k">Name</div><div class="v">STRAVA_CLIENT_ID</div><div class="k">Isi: Client ID dari Strava</div></div><button class="btn sm" data-copy="STRAVA_CLIENT_ID">Copy</button></div>
+    <div class="row"><div><div class="k">Name</div><div class="v">STRAVA_CLIENT_SECRET</div><div class="k">Isi: Client Secret dari Strava</div></div><button class="btn sm" data-copy="STRAVA_CLIENT_SECRET">Copy</button></div>
+    <div class="row"><div><div class="k">Name</div><div class="v">DASHBOARD_PASSWORD</div><div class="k">Isi: password pilihan Anda untuk membuka dashboard (min. 12 karakter)</div></div><button class="btn sm" data-copy="DASHBOARD_PASSWORD">Copy</button></div>
+    <div class="acts"><a class="btn or" id="secretLink" target="_blank" rel="noopener">Buka halaman secret ↗</a></div>
+  </section>
+
+  <section class="step" id="s3">
+    <h2><span class="n">3</span>Hubungkan Strava</h2>
+    <p>Tempel <b>Client ID</b> Anda, tekan tombolnya, lalu klik <b>Authorize</b> di Strava. Anda akan kembali ke halaman ini.</p>
+    <input id="cid" inputmode="numeric" placeholder="Client ID, mis. 123456" autocomplete="off">
+    <div class="acts"><button class="btn or" id="connect" type="button">Hubungkan Strava</button></div>
+    <div id="codeBox"></div>
+  </section>
+
+  <section class="step" id="s4">
+    <h2><span class="n">4</span>Jalankan sync pertama</h2>
+    <p>Tekan tombol di bawah, klik <b>Run workflow</b> (kanan), tempel kode dari langkah 3 ke kolom <b>Kode Strava</b>, lalu klik tombol hijau <b>Run workflow</b>.</p>
+    <p class="mu">Kerjakan segera setelah langkah 3, karena kode Strava hanya berlaku sebentar. Tunggu ±1–2 menit sampai lingkaran berubah jadi centang hijau.</p>
+    <div class="acts"><a class="btn or" id="runLink" target="_blank" rel="noopener">Buka GitHub Actions ↗</a></div>
+  </section>
+
+  <section class="step" id="s5">
+    <h2><span class="n">5</span>Buka dashboard</h2>
+    <p>Masukkan <b>DASHBOARD_PASSWORD</b> Anda. Setelah itu data tersinkron otomatis setiap 4 jam.</p>
+    <div class="acts"><a class="btn or" href="./">Buka dashboard →</a></div>
+  </section>
+
+  <p class="mu">Keamanan: Client Secret dan token Strava hanya disimpan di GitHub Secrets dan GitHub Actions, tidak pernah di halaman ini. Kode Strava di langkah 3 hanya bisa dipakai bersama Client Secret Anda, dan hanya sekali.</p>
+</main>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const owner = location.hostname.split(".")[0];
+const repo = location.pathname.split("/").filter(Boolean)[0] || "strava-running-performance-pro";
+const gh = `https://github.com/${owner}/${repo}`;
+const site = `${location.origin}/${repo}/`;
+const redirect = `${location.origin}${location.pathname}`;
+$("secretLink").href = `${gh}/settings/secrets/actions/new`;
+$("runLink").href = `${gh}/actions/workflows/strava-sync.yml`;
+
+const fields = [["Application Name", "Running Performance Pro"], ["Category", "Training"], ["Website", site], ["Authorization Callback Domain", location.hostname]];
+$("appFields").innerHTML = fields.map(([k], i) => `<div class="row"><div><div class="k">${k}</div><div class="v" id="f${i}"></div></div><button class="btn sm" data-copy-id="f${i}">Copy</button></div>`).join("");
+fields.forEach(([, v], i) => { $("f" + i).textContent = v; });
+
+async function copy(text, btn) {
+  try { await navigator.clipboard.writeText(text); const t = btn.textContent; btn.textContent = "✓ Tersalin"; setTimeout(() => (btn.textContent = t), 1400); }
+  catch { btn.textContent = "Salin manual"; }
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-copy],button[data-copy-id]"); if (!b) return;
+  copy(b.dataset.copy ?? $(b.dataset.copyId).textContent, b);
+});
+
+let saved = ""; try { saved = localStorage.getItem("rp-cid") || ""; } catch {}
+$("cid").value = saved;
+$("connect").addEventListener("click", () => {
+  const id = $("cid").value.trim();
+  if (!/^\d{3,10}$/.test(id)) { $("codeBox").innerHTML = `<div class="bad">Client ID berupa angka. Salin dari halaman Strava API.</div>`; return; }
+  try { localStorage.setItem("rp-cid", id); } catch {}
+  const p = new URLSearchParams({ client_id: id, response_type: "code", redirect_uri: redirect, approval_prompt: "force", scope: "read,activity:read_all,profile:read_all" });
+  location.href = `https://www.strava.com/oauth/authorize?${p}`;
+});
+
+const q = new URLSearchParams(location.search);
+if (q.get("error")) {
+  $("codeBox").innerHTML = `<div class="bad">Akses dibatalkan di Strava. Tekan <b>Hubungkan Strava</b> lagi dan pilih Authorize.</div>`;
+} else if (q.get("code")) {
+  const code = q.get("code"), scope = q.get("scope") || "";
+  ["s1", "s2"].forEach((s) => $(s).classList.add("done"));
+  const okScope = scope.includes("activity:read_all");
+  $("codeBox").innerHTML = `<div class="${okScope ? "ok" : "bad"}">${okScope ? "✓ Strava terhubung. Salin kode ini untuk langkah 4:" : "Izin <b>View data about your private activities</b> tidak dicentang. Tekan <b>Hubungkan Strava</b> lagi dan centang semua izin."}</div>
+    ${okScope ? `<div class="row"><div><div class="k">Kode Strava</div><div class="v" id="code"></div></div><button class="btn sm" data-copy-id="code">Copy</button></div>` : ""}`;
+  if (okScope) { $("code").textContent = code; $("s3").classList.add("done"); $("s4").scrollIntoView({ behavior: "smooth", block: "start" }); }
+  history.replaceState(null, "", location.pathname);
+}
+}
+</script>
+</body>
+</html>

@@ -1,5 +1,14 @@
 # Setup: GitHub sebagai server (Actions + Pages)
 
+## Cara termudah (±5 menit)
+
+1. **Aktifkan Pages (sekali klik):** buka https://github.com/DavidSaiful/strava-running-performance-pro/settings/pages, lalu di *Source* pilih **GitHub Actions**.
+2. Buka **https://davidsaiful.github.io/strava-running-performance-pro/setup.html**, lalu ikuti 5 langkah di sana. Semua isian tersedia dengan tombol **Copy**, dan tautannya langsung menuju halaman yang tepat.
+
+Panduan manual di bawah ini hanya sebagai cadangan.
+
+---
+
 Arsitektur:
 
 - **GitHub Actions** = server. Setiap 4 jam (atau saat dijalankan manual), Actions mengambil data lari dari Strava API resmi memakai secret di GitHub Secrets, lalu mengenkripsinya (AES-256-GCM, kunci dari `DASHBOARD_PASSWORD`).
@@ -15,7 +24,7 @@ Ikuti langkah berikut sekali saja, dari laptop/PC atau HP.
    - **Application Name:** Running Performance Pro
    - **Category:** Training
    - **Website:** `https://davidsaiful.github.io/strava-running-performance-pro/`
-   - **Authorization Callback Domain:** `localhost`
+   - **Authorization Callback Domain:** `davidsaiful.github.io`
 3. Simpan. Catat **Client ID** dan **Client Secret**.
 
 ## 2. Aktifkan GitHub Pages
