@@ -30,18 +30,21 @@ export function weekStart(key: string) {
 }
 const round = (n: number, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
 
-export type RunLoad = Run & { load: number; loadSource: "hr-stream" | "hr-avg" | "estimated"; paceS: number | null; zones: number[] | null; hard: boolean };
+export type RunLoad = Run & { load: number; loadSource: "hr-stream" | "relative-effort" | "hr-avg" | "estimated"; paceS: number | null; zones: number[] | null; hard: boolean };
 
 export function enrich(runs: Run[], p: Physio): RunLoad[] {
   return runs.map((r) => {
     let load: number, loadSource: RunLoad["loadSource"];
-    if (r.hist && Object.keys(r.hist).length) { load = trimpFromHistogram(r.hist, p); loadSource = "hr-stream"; }
+    // Strava Relative Effort (HR-based, available for most runs) keeps load on one consistent scale.
+    if (r.sufferScore != null && r.sufferScore > 0) { load = r.sufferScore; loadSource = "relative-effort"; }
+    else if (r.hist && Object.keys(r.hist).length) { load = trimpFromHistogram(r.hist, p); loadSource = "hr-stream"; }
     else if (r.avgHr) { load = trimpFromAverage(r.avgHr, r.movingS, p); loadSource = "hr-avg"; }
     else { load = trimpNoHr(r.movingS, p); loadSource = "estimated"; }
     const zones = r.hist ? zoneSeconds(r.hist, p) : null;
     const tot = zones ? zones.reduce((a, b) => a + b, 0) : 0;
     const hiShare = zones && tot ? (zones[3] + zones[4]) / tot : 0;
-    const hard = r.workoutType === 1 || r.workoutType === 3 || hiShare >= 0.15 ||
+    const rePerMin = r.sufferScore && r.movingS ? r.sufferScore / (r.movingS / 60) : 0;
+    const hard = r.workoutType === 1 || r.workoutType === 3 || hiShare >= 0.15 || rePerMin >= 2.5 ||
       (!zones && !!r.avgHr && (r.avgHr - p.restingHr) / (p.maxHr - p.restingHr) >= 0.8);
     return { ...r, load, loadSource, paceS: paceSecPerKm(r.distanceM, r.movingS), zones, hard };
   });
@@ -173,6 +176,7 @@ export function computeAnalytics(rawRuns: Run[], efforts: BestEffort[], p: Physi
     daysSinceHard, daysSinceRun,
     hardLast7: runs.filter((r) => r.hard && dayKey(r.dateLocal) > addDays(todayKey, -7)).length,
     loadSources: {
+      relativeEffort: runs.filter((r) => r.loadSource === "relative-effort").length,
       stream: runs.filter((r) => r.loadSource === "hr-stream").length,
       avg: runs.filter((r) => r.loadSource === "hr-avg").length,
       estimated: runs.filter((r) => r.loadSource === "estimated").length,

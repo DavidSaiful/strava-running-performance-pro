@@ -108,8 +108,9 @@ export function buildPlan(a: Analytics, efforts: BestEffort[], p: Physio, todayK
     if (!qualityAllowed || w === 3) for (let i = 0; i < 7; i++) if (tpl[i] === "intervals" || tpl[i] === "tempo") tpl[i] = "easy";
     if (w === 1 && qualityAllowed) { const i = tpl.indexOf("intervals"); if (i >= 0) tpl[i] = "tempo"; }
     const runDays = tpl.filter((t) => t !== "rest").length;
-    const longKm = Math.min(weekKm * 0.3, Math.max(recentLong * 1.1, recentLong + 1.5, 6));
-    const restKm = (weekKm - longKm) / Math.max(1, runDays - 1);
+    const longCap = Math.max(recentLong * 1.1, recentLong + 1.5, 6);
+    const longKm = Math.min(Math.max(weekKm * 0.38, 4), longCap);
+    const restKm = Math.max(3, (weekKm - longKm) / Math.max(1, runDays - 1));
     for (let d = 0; d < 7; d++) {
       const offset = w * 7 + d - dowIdx(todayKey);
       if (offset < 0 || offset >= 30) continue;
@@ -120,9 +121,15 @@ export function buildPlan(a: Analytics, efforts: BestEffort[], p: Physio, todayK
     }
   }
 
-  // Today's override from readiness
+  // Today's override: already ran today, or readiness too low
   let today = plan[0];
-  if (today) {
+  const ranToday = r.daysSinceRun === 0 ? a.recentRuns.find((x) => x.date.slice(0, 10) === todayKey) : undefined;
+  if (today && ranToday) {
+    today = { ...today, type: "rest", title: "Sudah lari hari ini", distanceKm: 0, paceTarget: "–", hrTarget: "–",
+      detail: `Tercatat ${ranToday.km} km hari ini. Fokus pemulihan: hidrasi, makan protein, tidur 7–9 jam. Sesi berikutnya ikuti program di bawah.` };
+    plan[0] = today;
+    reasons.push(`Lari hari ini (${ranToday.km} km) sudah tercatat — tidak ada sesi tambahan hari ini.`);
+  } else if (today) {
     if (ready.score < 40 && today.type !== "rest") {
       today = { ...today, ...describe("rest", 0, paces, hr), type: "rest" };
       reasons.push("Hari ini diganti istirahat: skor kesiapan < 40.");

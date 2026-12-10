@@ -58,9 +58,9 @@ export default async function Analytics() {
               <p className="mt-3 text-xs text-mute">Z1–Z2: <b className="text-ink">{Math.round(easyShare * 100)}%</b> dari waktu. Model polarisasi menyarankan ±75–80% di intensitas rendah.</p>
             </> : <Empty>Belum ada stream heart rate. Detail HR ditarik bertahap tiap sync (batas API Strava).</Empty>}
           </Section>
-          <Section title="Weekly training load" kicker="TRIMP · warna = lonjakan vs rata-rata 4 minggu">
+          <Section title="Weekly training load" kicker="Relative Effort / TRIMP · warna = lonjakan vs rata-rata 4 minggu">
             <WeeklyLoad data={a.weeks.slice(-16)} />
-            <p className="mt-2 text-[11px] text-mute">Sumber load: {r.loadSources.stream} stream HR · {r.loadSources.avg} rata-rata HR · {r.loadSources.estimated} estimasi (tanpa HR).</p>
+            <p className="mt-2 text-[11px] text-mute">Sumber load: {r.loadSources.relativeEffort} Relative Effort Strava · {r.loadSources.stream} stream HR · {r.loadSources.avg} rata-rata HR · {r.loadSources.estimated} estimasi (tanpa HR).</p>
           </Section>
         </div>
 
