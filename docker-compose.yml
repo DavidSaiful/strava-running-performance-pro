@@ -1,0 +1,22 @@
+# docker compose up -d  → app on 127.0.0.1:3000 (+ PostgreSQL). Put Apache/Nginx with HTTPS in front.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: runpro
+      POSTGRES_USER: runpro
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U runpro"], interval: 5s, retries: 10 }
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://runpro:${POSTGRES_PASSWORD}@db:5432/runpro
+      PGSSLMODE: disable
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: { db: { condition: service_healthy } }
+volumes:
+  pgdata:

@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-sans: "Inter", "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
+  --font-display: "Barlow Condensed", "Oswald", "Arial Narrow", "Inter", system-ui, sans-serif;
+}
+html, body { background: #07090d; color: #e8edf4; }
+body {
+  font-family: var(--font-sans);
+  background-image:
+    radial-gradient(1200px 600px at 100% -10%, rgba(252,76,2,0.10), transparent 60%),
+    radial-gradient(900px 500px at -10% 10%, rgba(198,244,50,0.05), transparent 60%);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+}
+.card { @apply rounded-2xl border border-line bg-panel/90 backdrop-blur p-4 md:p-5; }
+.kicker { @apply text-[11px] uppercase tracking-[0.14em] text-mute font-semibold; }
+.num { font-family: var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition active:scale-[.98] disabled:opacity-50; }
+.btn-brand { @apply btn bg-brand text-white hover:bg-[#ff5d1a]; }
+.btn-ghost { @apply btn border border-line bg-panel2 text-ink hover:border-mute/50; }
+.input { @apply w-full rounded-xl border border-line bg-panel2 px-3 py-2.5 text-ink outline-none focus:border-brand; }
+.recharts-cartesian-grid line { stroke: #1b2230; }
+.recharts-text { fill: #8b96a8; font-size: 11px; }
+.recharts-tooltip-wrapper .recharts-default-tooltip { background: #151b24 !important; border: 1px solid #222a36 !important; border-radius: 10px; }
+.prose-coach h2 { @apply mt-4 mb-1 text-base font-bold text-ink; }
+.prose-coach p, .prose-coach li { @apply text-sm text-ink/85 leading-relaxed; }
+.prose-coach ul { @apply list-disc pl-5 space-y-1; }
