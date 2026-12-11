@@ -11,7 +11,7 @@ on:
         default: ""
   push:
     branches: [main]
-    paths: ["site/index.html", "site/engine.js", ".github/workflows/strava-sync.yml", "scripts/gh-sync.mjs"]
+    paths: ["site/**", ".github/workflows/strava-sync.yml", "scripts/gh-sync.mjs"]
 
 permissions:
   contents: write
