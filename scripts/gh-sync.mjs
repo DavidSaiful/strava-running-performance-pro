@@ -8,8 +8,8 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { webcrypto as wc, createHash } from "node:crypto";
 
-const env = (k, req = true) => { const v = process.env[k]; if (req && !v) { console.error(`::error::Secret ${k} belum diisi`); process.exit(1); } return v || ""; };
-const CLIENT_ID = env("STRAVA_CLIENT_ID"), CLIENT_SECRET = env("STRAVA_CLIENT_SECRET"), PASSWORD = env("DASHBOARD_PASSWORD");
+const env = (k, req = true) => { const v = (process.env[k] || "").trim(); if (req && !v) { console.error(`::error::Secret ${k} belum diisi`); process.exit(1); } return v || ""; };
+const CLIENT_ID = env("STRAVA_CLIENT_ID").replace(/\D/g, ""), CLIENT_SECRET = env("STRAVA_CLIENT_SECRET"), PASSWORD = env("DASHBOARD_PASSWORD");
 const AUTH_CODE = env("STRAVA_AUTH_CODE", false).trim();
 if (AUTH_CODE) console.log(`::add-mask::${AUTH_CODE}`);
 const RUN_TYPES = new Set(["Run", "TrailRun", "VirtualRun"]);
@@ -38,7 +38,14 @@ async function tokenRequest(body) {
     method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, ...body }),
   });
-  if (!res.ok) { console.error(`::error::Strava token ${res.status}: ${(await res.text()).slice(0, 200)}`); process.exit(1); }
+  if (!res.ok) {
+    const txt = (await res.text()).slice(0, 200);
+    let hint = "";
+    if (txt.includes("client_id")) hint = ` → Isi secret STRAVA_CLIENT_ID salah. Harus hanya angka Client ID (terbaca ${CLIENT_ID.length} digit). Edit secret itu dan tempel ulang Client ID dari strava.com/settings/api.`;
+    else if (txt.includes("client_secret")) hint = " → Isi secret STRAVA_CLIENT_SECRET salah. Tempel ulang Client Secret (40 karakter) dari strava.com/settings/api.";
+    else if (txt.includes("code")) hint = " → Kode Strava kedaluwarsa atau sudah dipakai. Ambil kode baru di halaman Setup langkah 3, lalu segera Run workflow.";
+    console.error(`::error::Strava token ${res.status}: ${txt}${hint}`); process.exit(1);
+  }
   return res.json();
 }
 async function getAccess() {
