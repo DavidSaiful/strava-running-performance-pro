@@ -57,10 +57,22 @@ input{font:16px Inter,sans-serif;background:var(--p2);color:var(--ink);border:1p
 
   <section class="step" id="s3">
     <h2><span class="n">3</span>Hubungkan Strava</h2>
+    <p class="mu">Kalau Strava menampilkan <b>"Bad Request"</b> atau <b>redirect_uri invalid</b>: di Strava API, ubah <i>Authorization Callback Domain</i> menjadi persis <b id="dom"></b>.</p>
     <p>Tempel <b>Client ID</b> Anda, tekan tombolnya, lalu klik <b>Authorize</b> di Strava. Anda akan kembali ke halaman ini.</p>
     <input id="cid" inputmode="numeric" placeholder="Client ID, mis. 123456" autocomplete="off">
     <div class="acts"><button class="btn or" id="connect" type="button">Hubungkan Strava</button></div>
     <div id="codeBox"></div>
+    <details style="margin-top:12px"><summary class="mu" style="cursor:pointer;font-size:14px"><b style="color:var(--ink)">Tidak kembali ke halaman ini?</b> Pakai cara cadangan</summary>
+      <ol style="padding-left:20px;font-size:14px;color:#cfd6e1">
+        <li>Isi Client ID di atas, lalu tekan <b>Salin link Strava</b>.</li>
+        <li>Buka <b>tab baru di Chrome</b>, tempel link itu di address bar, lalu tekan Go. Cara ini tidak membuka aplikasi Strava.</li>
+        <li>Tekan <b>Authorize</b>. Kalau halaman akhirnya kosong atau error, salin <b>seluruh alamat (URL)</b> di address bar, lalu tempel di kolom bawah.</li>
+      </ol>
+      <div class="acts"><button class="btn" id="copyAuth" type="button">Salin link Strava</button></div>
+      <div id="authOut" class="row" style="display:none;font-size:12px;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all"></div>
+      <input id="pasteUrl" placeholder="Tempel URL setelah Authorize (berisi code=...)" autocomplete="off" style="margin-top:10px">
+      <div class="acts"><button class="btn" id="useUrl" type="button">Ambil kode</button></div>
+    </details>
   </section>
 
   <section class="step" id="s4">
@@ -86,6 +98,7 @@ const repo = location.pathname.split("/").filter(Boolean)[0] || "strava-running-
 const gh = `https://github.com/${owner}/${repo}`;
 const site = `${location.origin}/${repo}/`;
 const redirect = `${location.origin}${location.pathname}`;
+$("dom").textContent = location.hostname;
 $("secretLink").href = `${gh}/settings/secrets/actions/new`;
 $("runLink").href = `${gh}/actions/workflows/strava-sync.yml`;
 
@@ -104,25 +117,39 @@ document.addEventListener("click", (e) => {
 
 let saved = ""; try { saved = localStorage.getItem("rp-cid") || ""; } catch {}
 $("cid").value = saved;
-$("connect").addEventListener("click", () => {
+function authUrl() {
   const id = $("cid").value.trim();
-  if (!/^\d{3,10}$/.test(id)) { $("codeBox").innerHTML = `<div class="bad">Client ID berupa angka. Salin dari halaman Strava API.</div>`; return; }
+  if (!/^\d{3,10}$/.test(id)) { $("codeBox").innerHTML = `<div class="bad">Client ID berupa angka (sekitar 6 digit). Salin dari halaman Strava API, bukan Client Secret.</div>`; return null; }
   try { localStorage.setItem("rp-cid", id); } catch {}
   const p = new URLSearchParams({ client_id: id, response_type: "code", redirect_uri: redirect, approval_prompt: "force", scope: "read,activity:read_all,profile:read_all" });
-  location.href = `https://www.strava.com/oauth/authorize?${p}`;
+  return `https://www.strava.com/oauth/authorize?${p}`;
+}
+$("connect").addEventListener("click", () => { const u = authUrl(); if (u) location.href = u; });
+$("copyAuth").addEventListener("click", (e) => {
+  const u = authUrl(); if (!u) return;
+  copy(u, e.currentTarget);
+  $("authOut").textContent = u; $("authOut").style.display = "block";
+});
+$("useUrl").addEventListener("click", () => {
+  const raw = $("pasteUrl").value.trim();
+  let qs; try { qs = new URL(raw).searchParams; } catch { qs = new URLSearchParams(raw.includes("?") ? raw.split("?")[1] : raw); }
+  if (!qs.get("code")) { $("codeBox").innerHTML = `<div class="bad">Tidak ada <b>code=</b> di URL itu. Pastikan Anda sudah menekan Authorize dan menyalin alamat lengkapnya.</div>`; return; }
+  showCode(qs.get("code"), qs.get("scope") || "");
 });
 
 const q = new URLSearchParams(location.search);
 if (q.get("error")) {
   $("codeBox").innerHTML = `<div class="bad">Akses dibatalkan di Strava. Tekan <b>Hubungkan Strava</b> lagi dan pilih Authorize.</div>`;
 } else if (q.get("code")) {
-  const code = q.get("code"), scope = q.get("scope") || "";
+  showCode(q.get("code"), q.get("scope") || "");
+  history.replaceState(null, "", location.pathname);
+}
+function showCode(code, scope) {
   ["s1", "s2"].forEach((s) => $(s).classList.add("done"));
   const okScope = scope.includes("activity:read_all");
   $("codeBox").innerHTML = `<div class="${okScope ? "ok" : "bad"}">${okScope ? "✓ Strava terhubung. Salin kode ini untuk langkah 4:" : "Izin <b>View data about your private activities</b> tidak dicentang. Tekan <b>Hubungkan Strava</b> lagi dan centang semua izin."}</div>
     ${okScope ? `<div class="row"><div><div class="k">Kode Strava</div><div class="v" id="code"></div></div><button class="btn sm" data-copy-id="code">Copy</button></div>` : ""}`;
   if (okScope) { $("code").textContent = code; $("s3").classList.add("done"); $("s4").scrollIntoView({ behavior: "smooth", block: "start" }); }
-  history.replaceState(null, "", location.pathname);
 }
 }
 </script>
