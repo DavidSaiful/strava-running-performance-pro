@@ -33,14 +33,22 @@ jobs:
       - name: Check setup
         id: check
         env:
-          HAS_ID: ${{ secrets.STRAVA_CLIENT_ID != '' && secrets.STRAVA_CLIENT_SECRET != '' && secrets.DASHBOARD_PASSWORD != '' }}
-          HAS_CODE: ${{ inputs.strava_code != '' }}
+          S_ID: ${{ secrets.STRAVA_CLIENT_ID != '' }}
+          S_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET != '' }}
+          S_PW: ${{ secrets.DASHBOARD_PASSWORD != '' }}
+          S_CODE: ${{ inputs.strava_code != '' }}
         run: |
-          if [ "$HAS_ID" = "true" ] && { [ -f data/token.enc ] || [ "$HAS_CODE" = "true" ]; }; then
+          missing=""
+          [ "$S_ID" = "true" ] || missing="$missing STRAVA_CLIENT_ID"
+          [ "$S_SECRET" = "true" ] || missing="$missing STRAVA_CLIENT_SECRET"
+          [ "$S_PW" = "true" ] || missing="$missing DASHBOARD_PASSWORD"
+          if [ ! -f data/token.enc ] && [ "$S_CODE" != "true" ]; then missing="$missing kode-Strava(kolom-Run-workflow)"; fi
+          if [ -z "$missing" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Setup lengkap — sinkronisasi Strava dimulai."
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Setup belum lengkap — buka halaman Setup: https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/setup.html . Sync dilewati, halaman tetap dipublikasikan."
+            echo "::error title=Setup belum lengkap::Belum ada:${missing}. Secret harus dibuat di Settings → Secrets and variables → Actions → tab 'Secrets' → 'New repository secret' (bukan Variables/Environment). Panduan: https://davidsaiful.github.io/strava-running-performance-pro/setup.html"
           fi
       - name: Sync Strava (server-side, secrets never leave Actions)
         if: steps.check.outputs.ready == 'true'
