@@ -41,7 +41,8 @@ async function tokenRequest(body) {
   if (!res.ok) {
     const txt = (await res.text()).slice(0, 200);
     let hint = "";
-    if (txt.includes("client_id")) hint = ` → Isi secret STRAVA_CLIENT_ID salah. Harus hanya angka Client ID (terbaca ${CLIENT_ID.length} digit). Edit secret itu dan tempel ulang Client ID dari strava.com/settings/api.`;
+    if (res.status === 401) hint = " → Strava menolak pasangan Client ID + Client Secret. Isi secret STRAVA_CLIENT_SECRET kemungkinan salah: pakai nilai berlabel 'Client Secret' (klik 'show'), BUKAN 'Your Access Token' atau 'Your Refresh Token'. Lalu ambil kode baru dan Run workflow.";
+    else if (txt.includes("client_id")) hint = ` → Isi secret STRAVA_CLIENT_ID salah. Harus hanya angka Client ID (terbaca ${CLIENT_ID.length} digit). Edit secret itu dan tempel ulang Client ID dari strava.com/settings/api.`;
     else if (txt.includes("client_secret")) hint = " → Isi secret STRAVA_CLIENT_SECRET salah. Tempel ulang Client Secret (40 karakter) dari strava.com/settings/api.";
     else if (txt.includes("code")) hint = " → Kode Strava kedaluwarsa atau sudah dipakai. Ambil kode baru di halaman Setup langkah 3, lalu segera Run workflow.";
     console.error(`::error::Strava token ${res.status}: ${txt}${hint}`); process.exit(1);
